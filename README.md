@@ -1,16 +1,19 @@
-```text
-           _          
- ___  ___ | | ___   _ 
-/ __|/ _ \| |/ / | | |
-\__ \ (_) |   <| |_| |
-|___/\___/|_|\_\\__,_|
-```
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+  <img alt="soku logo" src="assets/logo.svg" width="128" height="128">
+</picture>
+
+# soku
 
 **Accelerated `paru` & `pacman` wrapper for Arch Linux**
 
 [![CI](https://github.com/lqsaf/soku/actions/workflows/ci.yml/badge.svg)](https://github.com/lqsaf/soku/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)](https://www.rust-lang.org/)
+
+</div>
 
 `soku` speeds up Arch Linux package updates by downloading repository packages and AUR sources over multiple concurrent HTTP connections, wrapped in a two-stage terminal UI.
 

@@ -1,0 +1,16 @@
+[package]
+name = "soku"
+version = "0.2.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/lqsaf/soku"
+readme = "README.md"
+description = "Multi-connection download accelerator and two-stage TUI wrapper for paru on Arch Linux"
+keywords = ["archlinux", "paru", "pacman", "downloader", "tui"]
+categories = ["command-line-utilities"]
+
+[dependencies]
+anyhow = "1.0"
+libc = "0.2"
+reqwest = { version = "0.11", default-features = false, features = ["default-tls", "stream"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "fs", "io-util", "process", "sync", "time"] }

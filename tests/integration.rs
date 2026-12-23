@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use soku::downloader::{DownloadTask, DownloaderConfig, download_many};
-use soku::paru_wrapper::{extract_sync_targets, should_prefetch};
+use soku::paru_wrapper::{extract_sync_targets, should_prefetch, should_use_tui};
 use soku::tui::TuiRenderer;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -167,6 +167,17 @@ fn test_paru_arg_parsing() {
     assert!(!should_prefetch(&["-Qi".into(), "bash".into()]));
     assert!(!should_prefetch(&["-Rns".into(), "bash".into()]));
     assert!(!should_prefetch(&["-Sp".into(), "bash".into()]));
+
+    assert!(should_use_tui(&[]));
+    assert!(should_use_tui(&["-Syu".into()]));
+    assert!(should_use_tui(&["-Rns".into(), "bash".into()]));
+    assert!(should_use_tui(&["-U".into(), "pkg.tar.zst".into()]));
+    assert!(should_use_tui(&["-Sc".into()]));
+    assert!(should_use_tui(&["-D".into(), "--asexplicit".into(), "git".into()]));
+    assert!(!should_use_tui(&["-Ss".into(), "ripgrep".into()]));
+    assert!(!should_use_tui(&["-Qi".into(), "bash".into()]));
+    assert!(!should_use_tui(&["-V".into()]));
+    assert!(!should_use_tui(&["--help".into()]));
 
     let args: Vec<String> = vec!["-S", "--noconfirm", "--ignore", "linux", "vim", "git"]
         .into_iter()

@@ -165,6 +165,34 @@ pub fn should_prefetch(args: &[String]) -> bool {
     has_short_flag(args, 'S') || args.iter().any(|a| a == "--sync")
 }
 
+/// Returns true when the command is an interactive package transaction
+/// (install, upgrade, remove, cache clean, db modify) that should run in the Stage 2 TUI.
+/// Read-only queries (`-Q`, `-Ss`, `-Si`, `-h`, `-V`) stay on stdout so their output remains visible.
+pub fn should_use_tui(args: &[String]) -> bool {
+    if should_prefetch(args) {
+        return true;
+    }
+    for arg in args {
+        if matches!(arg.as_str(), "-h" | "--help" | "-V" | "--version" | "--print") {
+            return false;
+        }
+        if arg.starts_with('-')
+            && !arg.starts_with("--")
+            && arg[1..].chars().any(|c| matches!(c, 'h' | 'V' | 'p'))
+        {
+            return false;
+        }
+    }
+    has_short_flag(args, 'R')
+        || args.iter().any(|a| a == "--remove")
+        || has_short_flag(args, 'U')
+        || args.iter().any(|a| a == "--upgrade")
+        || has_short_flag(args, 'D')
+        || args.iter().any(|a| a == "--database")
+        || ((has_short_flag(args, 'S') || args.iter().any(|a| a == "--sync"))
+            && (has_short_flag(args, 'c') || args.iter().any(|a| a == "--clean")))
+}
+
 async fn is_sudo_cached() -> bool {
     Command::new("sudo")
         .args(["-n", "true"])
@@ -418,7 +446,8 @@ pub async fn run_paru(args: Vec<String>, cfg: DownloaderConfig) -> Result<i32> {
         }
     }
 
-    if is_prefetch && interactive_tui {
+    let use_tui = should_use_tui(&args);
+    if use_tui && interactive_tui {
         // Combine stale-lock cleanup + `sudo install` + `exec paru` in ONE PTY so sudo
         // caches tty_tickets once for the entire Stage 2 session.
         if downloaded.is_empty() && !Path::new(PACMAN_LOCK_FILE).exists() {

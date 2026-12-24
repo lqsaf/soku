@@ -1080,15 +1080,27 @@ fn render_install_frame(state: &mut InstallState, cols: usize, rows: usize) -> S
             (s.chars().count(), s)
         }
         DetectedPrompt::None => {
-            let s = if state.input_buf.is_empty() {
-                truncate_cols(
-                    " Running paru… │ Type + Enter to send input │ PgUp/PgDn to scroll",
+            if state.finished {
+                let msg = truncate_cols(
+                    &format!(
+                        " Exited with code {} │ Press Enter / q / Esc to close │ Mouse drag to copy",
+                        state.exit_code
+                    ),
                     inner,
-                )
+                );
+                let vis = msg.chars().count();
+                (vis, format!("\x1b[31m{msg}\x1b[0m"))
             } else {
-                truncate_cols(&format!(" Input: {}_", state.input_buf), inner)
-            };
-            (s.chars().count(), s)
+                let s = if state.input_buf.is_empty() {
+                    truncate_cols(
+                        " Running paru… │ Type + Enter to send input │ PgUp/PgDn to scroll",
+                        inner,
+                    )
+                } else {
+                    truncate_cols(&format!(" Input: {}_", state.input_buf), inner)
+                };
+                (s.chars().count(), s)
+            }
         }
     };
     let pad_right = " ".repeat(inner.saturating_sub(bottom_visible_len));
@@ -1343,18 +1355,26 @@ pub fn run_install_tui(paru_bin: &str, args: &[String], fira_code: bool) -> Resu
             need_redraw = true;
         }
 
-        let mut status: libc::c_int = 0;
-        let wait_res = unsafe { libc::waitpid(child_pid, &mut status, libc::WNOHANG) };
-        if wait_res == child_pid {
-            let code = if libc::WIFEXITED(status) {
-                libc::WEXITSTATUS(status)
-            } else {
-                1
-            };
-            let mut st = state.lock().unwrap();
-            st.finished = true;
-            st.exit_code = code;
-            break;
+        let already_finished = state.lock().unwrap().finished;
+        if !already_finished {
+            let mut status: libc::c_int = 0;
+            let wait_res = unsafe { libc::waitpid(child_pid, &mut status, libc::WNOHANG) };
+            if wait_res == child_pid {
+                let code = if libc::WIFEXITED(status) {
+                    libc::WEXITSTATUS(status)
+                } else {
+                    1
+                };
+                // Give the PTY reader thread a moment to flush final error lines before marking finished
+                std::thread::sleep(Duration::from_millis(50));
+                let mut st = state.lock().unwrap();
+                st.finished = true;
+                st.exit_code = code;
+                st.revision = st.revision.wrapping_add(1);
+                if code == 0 {
+                    break;
+                }
+            }
         }
 
         {
@@ -1495,6 +1515,10 @@ pub fn run_install_tui(paru_bin: &str, args: &[String], fira_code: bool) -> Resu
                         st.drag_edge = None;
                     }
                     continue;
+                }
+
+                if st.finished && matches!(b, [13] | [10] | [b'q'] | [b'Q'] | [27] | [3]) {
+                    break;
                 }
 
                 match b {

@@ -85,23 +85,45 @@ async fn cmd_xfer(args: &[String]) -> Result<i32> {
     })
 }
 
+fn strip_marker_block(text: &str, start_marker: &str, end_marker: &str) -> String {
+    if let (Some(s_idx), Some(e_idx)) = (text.find(start_marker), text.find(end_marker)) {
+        let before = text[..s_idx].trim_end();
+        let after = text[e_idx + end_marker.len()..].trim_start();
+        match (before.is_empty(), after.is_empty()) {
+            (true, true) => String::new(),
+            (true, false) => after.to_string(),
+            (false, true) => before.to_string(),
+            (false, false) => format!("{before}\n{after}"),
+        }
+    } else {
+        text.to_string()
+    }
+}
+
 fn cmd_install_config() -> Result<i32> {
     let home = std::env::var("HOME")?;
-    let bin_path = format!("{home}/.local/bin/soku");
+    let bin_path = std::env::current_exe()
+        .ok()
+        .filter(|p| !p.to_string_lossy().contains("/target/"))
+        .unwrap_or_else(|| PathBuf::from("soku"));
+    let bin_str = bin_path.to_string_lossy();
     let makepkg_conf = PathBuf::from(&home).join(".makepkg.conf");
 
     let block = format!(
         "\n# >>> soku DLAGENTS >>>\n\
          DLAGENTS=('file::/usr/bin/curl -qgC - -o %o %u'\n\
                    'ftp::/usr/bin/curl -qgfC - --ftp-pasv --retry 3 --retry-delay 3 -o %o %u'\n\
-                   'http::{bin_path} dl %u %o'\n\
-                   'https::{bin_path} dl %u %o'\n\
+                   'http::{bin_str} dl %u %o'\n\
+                   'https::{bin_str} dl %u %o'\n\
                    'rsync::/usr/bin/rsync --no-motd -z %u %o'\n\
                    'scp::/usr/bin/scp -C %u %o')\n\
          # <<< soku DLAGENTS <<<\n"
     );
 
-    let existing = std::fs::read_to_string(&makepkg_conf).unwrap_or_default();
+    let mut existing = std::fs::read_to_string(&makepkg_conf).unwrap_or_default();
+    existing = strip_marker_block(&existing, "# >>> paru-turbo DLAGENTS >>>", "# <<< paru-turbo DLAGENTS <<<");
+    existing = strip_marker_block(&existing, "# >>> nami DLAGENTS >>>", "# <<< nami DLAGENTS <<<");
+
     let start_marker = "# >>> soku DLAGENTS >>>";
     let end_marker = "# <<< soku DLAGENTS <<<";
 
